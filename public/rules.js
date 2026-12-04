@@ -1,4 +1,7 @@
 // 글·채팅을 받을 때 지키는 규칙. 화면 없이 테스트할 수 있게 순수 함수로만 둔다.
+// 브라우저에서는 window.SSELESU_RULES 로, 테스트(Node)에서는 require 로 쓴다.
+// 같은 규칙이 supabase/schema.sql 의 cash_word 에도 있다(화면을 우회해도 막히게). 고치면 둘 다 고친다.
+(function (root) {
 
 const DEALS = ['free', 'barter'];
 const DEAL_LABEL = { free: '0원 나눔', barter: '물물교환' };
@@ -68,4 +71,7 @@ function isKey(v) {
   return typeof v === 'string' && /^[\w-]{16,64}$/.test(v);
 }
 
-module.exports = { DEALS, DEAL_LABEL, findCashTalk, validateItem, validateMessage, publicItem, isKey };
+const api = { DEALS, DEAL_LABEL, findCashTalk, validateItem, validateMessage, publicItem, isKey };
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+else root.SSELESU_RULES = api;
+})(globalThis);

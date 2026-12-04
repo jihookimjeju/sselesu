@@ -19,21 +19,14 @@ function setName(name) {
   localStorage.setItem('useful.me', JSON.stringify(m));
 }
 
-// ── 서버 부르기 ──
-async function call(path, opts = {}) {
-  let res;
-  try {
-    res = await fetch('/api' + path, {
-      ...opts,
-      headers: { 'Content-Type': 'application/json', 'X-User-Key': me().key },
-      body: opts.body ? JSON.stringify(opts.body) : undefined,
-    });
-  } catch {
-    throw new Error('서버에 닿지 않아요. 잠시 뒤 다시 해 주세요.');
-  }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || '문제가 생겼어요.');
-  return data;
+// ── Supabase 부르기(data.js) ──
+const CFG = window.SSELESU_CONFIG || {};
+const RULES = window.SSELESU_RULES;
+const db = window.SSELESU_DATA.createData({ url: CFG.supabaseUrl, key: CFG.supabaseKey, userKey: () => me().key });
+
+// 보내기 전에 화면에서도 같은 규칙으로 먼저 알려 준다(진짜 검사는 Supabase 함수가 한 번 더 한다).
+function precheck(result) {
+  if (!result.ok) throw new Error(result.errors ? result.errors.join(' ') : result.error);
 }
 
 // ── 작은 도우미 ──
@@ -65,7 +58,7 @@ let filter = 'all';
 async function home() {
   loading();
   let items;
-  try { items = await call('/items'); } catch (e) { return failed(e); }
+  try { items = await db.listItems(); } catch (e) { return failed(e); }
   let slide = 0;
   const draw = () => {
     const shown = filter === 'all' ? items : items.filter((i) => i.deals.includes(filter));
@@ -147,10 +140,11 @@ function newItem(old) {
     btn.disabled = true;
     err.hidden = true;
     try {
-      const item = await call(old ? `/items/${old.id}` : '/items', { method: old ? 'PUT' : 'POST', body: {
-        photo, title: f.get('title'), story: f.get('story'), wants: f.get('wants'),
-        seller: f.get('seller'), deals: f.getAll('deals'),
-      } });
+      const fields = {
+        title: f.get('title'), story: f.get('story'), wants: f.get('wants'), seller: f.get('seller'), deals: f.getAll('deals'),
+      };
+      precheck(RULES.validateItem({ ...fields, photo }, { photoOptional: Boolean(old) }));
+      const item = await db.saveItem(old, fields, photo);
       setName(f.get('seller'));
       location.hash = `#/item/${item.id}`;
     } catch (ex) {
@@ -165,7 +159,7 @@ function newItem(old) {
 async function item(id) {
   loading();
   let i;
-  try { i = await call(`/items/${id}`); } catch (e) { return failed(e); }
+  try { i = await db.getItem(id); } catch (e) { return failed(e); }
   view.innerHTML = `
     <article class="detail">
       <div class="pic"><img src="${esc(i.photoUrl)}" alt="${esc(i.title)}"></div>
@@ -200,7 +194,7 @@ async function item(id) {
   if (del) del.onclick = async () => {
     if (!confirm('이 물건을 지울까요? 사진과 이 물건의 대화도 함께 지워지고 되돌릴 수 없어요.')) return;
     try {
-      await call(`/items/${id}`, { method: 'DELETE' });
+      await db.deleteItem(id);
       location.hash = '#/';
     } catch (ex) { const err = view.querySelector('.box .err'); err.textContent = ex.message; err.hidden = false; }
   };
@@ -211,7 +205,8 @@ async function item(id) {
     const f = new FormData(form);
     const err = form.querySelector('.err');
     try {
-      const t = await call(`/items/${id}/threads`, { method: 'POST', body: { deal: f.get('deal'), text: f.get('text'), name: f.get('name') } });
+      precheck(RULES.validateMessage(f.get('text')));
+      const t = { id: await db.openThread(id, { deal: f.get('deal'), text: f.get('text'), name: f.get('name') }) };
       setName(f.get('name'));
       location.hash = `#/chat/${t.id}`;
     } catch (ex) { err.textContent = ex.message; err.hidden = false; }
@@ -222,7 +217,7 @@ async function item(id) {
 async function editItem(id) {
   loading();
   let i;
-  try { i = await call(`/items/${id}`); } catch (e) { return failed(e); }
+  try { i = await db.getItem(id); } catch (e) { return failed(e); }
   if (!i.mine) { view.innerHTML = '<p class="empty">내가 올린 물건만 고칠 수 있어요.</p>'; return; }
   newItem(i);
 }
@@ -231,7 +226,7 @@ async function editItem(id) {
 async function chats() {
   loading();
   let list;
-  try { list = await call('/threads'); } catch (e) { return failed(e); }
+  try { list = await db.myThreads(); } catch (e) { return failed(e); }
   view.innerHTML = list.length
     ? `<ul class="list">${list.map((t) => `
         <li><a href="#/chat/${t.id}">
@@ -246,7 +241,7 @@ async function chats() {
 async function chat(id) {
   loading();
   let t;
-  try { t = await call(`/threads/${id}`); } catch (e) { return failed(e); }
+  try { t = await db.getThread(id); } catch (e) { return failed(e); }
   view.innerHTML = `
     <section class="chat">
       <a class="chat-head" href="#/item/${t.itemId}">
@@ -274,7 +269,7 @@ async function chat(id) {
   draw(t.messages);
   // 상대 메시지를 3초마다 확인한다(작은 서비스라 실시간 연결 대신 단순한 방법).
   pollTimer = setInterval(async () => {
-    try { draw((await call(`/threads/${id}`)).messages); } catch { /* 잠깐 끊겨도 다음에 다시 */ }
+    try { draw((await db.getThread(id)).messages); } catch { /* 잠깐 끊겨도 다음에 다시 */ }
   }, 3000);
   const form = view.querySelector('.send');
   form.onsubmit = async (e) => {
@@ -282,10 +277,11 @@ async function chat(id) {
     const input = form.text;
     if (!input.value.trim()) return;
     try {
-      await call(`/threads/${id}/messages`, { method: 'POST', body: { text: input.value } });
+      precheck(RULES.validateMessage(input.value));
+      await db.sendMessage(id, input.value);
       input.value = '';
       err.hidden = true;
-      draw((await call(`/threads/${id}`)).messages);
+      draw((await db.getThread(id)).messages);
     } catch (ex) { err.textContent = ex.message; err.hidden = false; }
   };
 }
