@@ -1,4 +1,4 @@
-// SSELESU 화면. 주소 뒤 #/... 로 화면을 바꾼다.
+// 바꾸레기 화면. 주소 뒤 #/... 로 화면을 바꾼다.
 const DEAL_LABEL = { free: '0원 나눔', barter: '물물교환' };
 const view = document.getElementById('view');
 let stopWatch = () => {}; // 열려 있는 대화방의 실시간 받기를 멈추는 함수

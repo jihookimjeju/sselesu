@@ -13,8 +13,8 @@
     wants: '당신의 첫사랑 이야기 한 편, 아니면 오래된 스티커 한 장',
     deals: ['free', 'barter'],
     seller: '서랍정리중',
-    photoUrl: 'seed/letter.svg',
-    thumbUrl: 'seed/letter.svg',
+    photoUrl: 'seed/letter.webp',
+    thumbUrl: 'seed/letter.webp',
     at: Date.UTC(2026, 11, 1),
     mine: false,
   };
