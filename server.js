@@ -76,6 +76,18 @@ async function api(req, res, parts) {
     return json(res, 200, { ...rules.publicItem(item), mine: item.sellerKey === key });
   }
 
+  // 고치기·지우기는 글을 올린 브라우저(같은 키)만 할 수 있다.
+  if (a === 'items' && id && !b && (m === 'PUT' || m === 'DELETE')) {
+    const key = userKey(req);
+    const item = store.getItem(id);
+    if (!item) throw httpError(404, '없는 물건이에요.');
+    if (item.sellerKey !== key) throw httpError(403, '내가 올린 물건만 고치거나 지울 수 있어요.');
+    if (m === 'DELETE') { store.deleteItem(item); return json(res, 200, { ok: true }); }
+    const check = rules.validateItem(await readJson(req), { photoOptional: true });
+    if (!check.ok) return json(res, 400, { error: check.errors.join(' ') });
+    return json(res, 200, rules.publicItem(store.updateItem(item, check.value)));
+  }
+
   if (a === 'items' && id && b === 'threads' && m === 'POST') {
     const key = userKey(req);
     const item = store.getItem(id);
@@ -126,7 +138,8 @@ function serveFile(res, root, rel) {
       if (root === PUBLIC) return serveFile(res, PUBLIC, 'index.html');
       return json(res, 404, { error: '없는 파일이에요.' });
     }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+    // 고친 화면이 바로 보이게, 브라우저가 매번 새 판인지 확인하도록 한다.
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(data);
   });
 }

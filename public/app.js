@@ -103,26 +103,29 @@ async function home() {
 }
 
 // ── 화면: 올리기 ──
-function newItem() {
+// old 가 있으면 그 글을 고치는 화면이 된다. 사진은 새로 고를 때만 바꾼다.
+function newItem(old) {
   let photo = '';
+  const v = old || { title: '', story: '', wants: '', deals: [], seller: me().name };
   view.innerHTML = `
     <form class="form" novalidate>
-      <h1>쓸데없는 물건 올리기</h1>
-      <p class="note">사진 한 장과 이야기 하나면 돼요. 값은 매기지 않아요.</p>
+      <h1>${old ? '내 물건 고치기' : '쓸데없는 물건 올리기'}</h1>
+      <p class="note">${old ? '사진을 바꾸려면 사진을 눌러 새로 골라 주세요.' : '사진 한 장과 이야기 하나면 돼요. 값은 매기지 않아요.'}</p>
       <label class="field"><span>사진</span>
-        <div class="drop" tabindex="0">사진을 찍거나 골라 주세요</div>
+        <div class="drop" tabindex="0">${old ? `<img src="${esc(old.photoUrl)}" alt="지금 사진">` : '사진을 찍거나 골라 주세요'}</div>
         <input type="file" accept="image/*" hidden>
       </label>
-      <label class="field"><span>물건 이름</span><input type="text" name="title" maxlength="60" placeholder="예) 첫사랑에게 받은 손편지"></label>
-      <label class="field"><span>이 물건의 이야기</span><textarea name="story" maxlength="2000" placeholder="언제, 어디서, 왜 갖고 있었는지 적어 주세요."></textarea></label>
+      <label class="field"><span>물건 이름</span><input type="text" name="title" maxlength="60" placeholder="예) 첫사랑에게 받은 손편지" value="${esc(v.title)}"></label>
+      <label class="field"><span>이 물건의 이야기</span><textarea name="story" maxlength="2000" placeholder="언제, 어디서, 왜 갖고 있었는지 적어 주세요.">${esc(v.story)}</textarea></label>
       <div class="field"><span>이렇게 받을게요 (여러 개 골라도 돼요)</span>
-        <div class="checks">${Object.entries(DEAL_LABEL).map(([k, v]) =>
-          `<label><input type="checkbox" name="deals" value="${k}">${v}</label>`).join('')}</div>
+        <div class="checks">${Object.entries(DEAL_LABEL).map(([k, label]) =>
+          `<label><input type="checkbox" name="deals" value="${k}" ${v.deals.includes(k) ? 'checked' : ''}>${label}</label>`).join('')}</div>
       </div>
-      <label class="field"><span>바꾸고 싶은 것 (물물교환일 때)</span><input type="text" name="wants" maxlength="200" placeholder="예) 오래된 스티커 한 장"></label>
-      <label class="field"><span>닉네임</span><input type="text" name="seller" maxlength="20" value="${esc(me().name)}"></label>
+      <label class="field"><span>바꾸고 싶은 것 (물물교환일 때)</span><input type="text" name="wants" maxlength="200" placeholder="예) 오래된 스티커 한 장" value="${esc(v.wants)}"></label>
+      <label class="field"><span>닉네임</span><input type="text" name="seller" maxlength="20" value="${esc(v.seller)}"></label>
       <p class="err" hidden></p>
-      <button class="btn" type="submit">올리기</button>
+      <button class="btn" type="submit">${old ? '고친 내용 저장' : '올리기'}</button>
+      ${old ? `<a class="btn ghost" href="#/item/${old.id}">취소</a>` : ''}
     </form>`;
   const form = view.querySelector('form');
   const drop = form.querySelector('.drop');
@@ -144,7 +147,7 @@ function newItem() {
     btn.disabled = true;
     err.hidden = true;
     try {
-      const item = await call('/items', { method: 'POST', body: {
+      const item = await call(old ? `/items/${old.id}` : '/items', { method: old ? 'PUT' : 'POST', body: {
         photo, title: f.get('title'), story: f.get('story'), wants: f.get('wants'),
         seller: f.get('seller'), deals: f.getAll('deals'),
       } });
@@ -175,7 +178,10 @@ async function item(id) {
         <div>${tags(i.deals)}</div>
         ${i.wants ? `<p class="label">바꾸고 싶은 것</p><p>${esc(i.wants)}</p>` : ''}
         ${i.mine
-          ? `<div class="box">내가 올린 물건이에요. 들어온 대화는 <a href="#/chats"><u>대화</u></a>에서 볼 수 있어요.</div>`
+          ? `<div class="box">내가 올린 물건이에요. 들어온 대화는 <a href="#/chats"><u>대화</u></a>에서 볼 수 있어요.
+              <div class="actions"><a class="btn" href="#/edit/${i.id}">수정하기</a>
+              <button class="btn ghost" data-del>삭제하기</button></div>
+              <p class="err" hidden></p></div>`
           : `<form class="box" novalidate>
               <strong>이 물건 갖고 싶어요</strong>
               <label class="field"><span>제안 방식</span>
@@ -190,6 +196,14 @@ async function item(id) {
             </form>`}
       </div>
     </article>`;
+  const del = view.querySelector('[data-del]');
+  if (del) del.onclick = async () => {
+    if (!confirm('이 물건을 지울까요? 사진과 이 물건의 대화도 함께 지워지고 되돌릴 수 없어요.')) return;
+    try {
+      await call(`/items/${id}`, { method: 'DELETE' });
+      location.hash = '#/';
+    } catch (ex) { const err = view.querySelector('.box .err'); err.textContent = ex.message; err.hidden = false; }
+  };
   const form = view.querySelector('form.box');
   if (!form) return;
   form.onsubmit = async (e) => {
@@ -202,6 +216,15 @@ async function item(id) {
       location.hash = `#/chat/${t.id}`;
     } catch (ex) { err.textContent = ex.message; err.hidden = false; }
   };
+}
+
+// ── 화면: 내 물건 고치기 ──
+async function editItem(id) {
+  loading();
+  let i;
+  try { i = await call(`/items/${id}`); } catch (e) { return failed(e); }
+  if (!i.mine) { view.innerHTML = '<p class="empty">내가 올린 물건만 고칠 수 있어요.</p>'; return; }
+  newItem(i);
 }
 
 // ── 화면: 대화 목록 ──
@@ -276,6 +299,7 @@ function route() {
   window.scrollTo(0, 0);
   if (page === 'new') return newItem();
   if (page === 'item' && id) return item(id);
+  if (page === 'edit' && id) return editItem(id);
   if (page === 'chats') return chats();
   if (page === 'chat' && id) return chat(id);
   return home();

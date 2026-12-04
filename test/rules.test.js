@@ -78,3 +78,31 @@ test('저장소: 예시 글, 글 올리기, 대화 만들기', () => {
   // 껐다 켜도 남아 있어야 한다.
   assert.equal(createStore(dir).messagesOf(t1.id).length, 1);
 });
+
+test('고칠 때는 사진 없이도 통과, 새로 올릴 때는 사진이 꼭 있어야 한다', () => {
+  const noPhoto = { ...good, photo: '' };
+  assert.equal(validateItem(noPhoto).ok, false);
+  assert.ok(validateItem(noPhoto, { photoOptional: true }).ok);
+});
+
+test('저장소: 글 고치기·지우기 (사진·대화도 함께 정리)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'useful-'));
+  const s = createStore(dir);
+  const item = s.addItem(validateItem(good).value, 'seller-key-000000');
+  const oldPhoto = path.join(dir, item.photoUrl);
+
+  s.updateItem(item, { ...validateItem(good).value, title: '고친 이름', photo: '' });
+  assert.equal(s.getItem(item.id).title, '고친 이름');
+  assert.ok(fs.existsSync(oldPhoto), '사진을 안 바꾸면 그대로');
+
+  s.updateItem(item, validateItem(good).value);
+  assert.equal(fs.existsSync(oldPhoto), false, '사진을 바꾸면 예전 사진은 지운다');
+
+  const t = s.openThread(item, 'buyer-key-0000000', '구매자');
+  s.addMessage(t.id, 'buyer', '안녕하세요');
+  s.deleteItem(item);
+  assert.equal(s.getItem(item.id), undefined);
+  assert.equal(s.getThread(t.id), undefined);
+  assert.equal(s.messagesOf(t.id).length, 0);
+  assert.equal(fs.existsSync(path.join(dir, item.photoUrl)), false);
+});

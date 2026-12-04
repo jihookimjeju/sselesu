@@ -98,6 +98,8 @@ input:focus, textarea:focus, select:focus { outline: none; border-bottom-color: 
 .btn:disabled { opacity: .4; cursor: default; }
 .btn.ghost { background: none; color: var(--ink); }
 .err { color: var(--accent); margin: 10px 0; }
+.actions { display: flex; gap: 10px; margin-top: 14px; }
+.form .btn.ghost { margin-left: 8px; }
 .note { color: var(--mute); font-size: 12px; }
 .box { margin-top: 22px; padding: 16px; background: var(--soft); }
 .box .field { margin: 10px 0; }
