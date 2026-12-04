@@ -32,10 +32,10 @@ nav a.on { text-decoration: underline; text-underline-offset: 3px; }
 
 main { padding: 0 var(--gap) 40px; min-height: 60vh; }
 .foot { padding: 20px var(--gap) 40px; color: var(--mute); font-size: 12px; }
-/* 바닥의 책 선물 안내: 작은 안내문 위에 크게 눈에 띄게 둔다. */
-.gift { display: flex; flex-direction: column; gap: 6px; padding: 36px 0; margin-bottom: 20px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--ink); }
-.gift span { color: var(--mute); font-size: 14px; }
-.gift strong { font-size: clamp(20px, 3vw, 30px); font-weight: 700; letter-spacing: -0.03em; }
+/* 바닥의 책 선물 안내: 바닥글과 어울리게 작게 둔다. */
+.gift { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 16px 0; margin-bottom: 16px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--ink); }
+.gift span { color: var(--mute); font-size: 12px; }
+.gift strong { font-size: 12px; font-weight: 600; }
 .gift:hover { text-decoration: none; }
 .gift:hover strong { color: var(--accent); }
 
