@@ -9,14 +9,14 @@ const { createStore } = require('../lib/store');
 const PHOTO = 'data:image/png;base64,iVBORw0KGgo=';
 const good = { title: '손편지', story: '첫사랑이 준 편지', seller: '나', photo: PHOTO, deals: ['free'] };
 
-test('현금 거래 말은 잡고, 기프티콘 금액이나 0원 나눔은 통과시킨다', () => {
+test('현금 거래 말은 잡고, 물건 설명 속 금액이나 0원 나눔은 통과시킨다', () => {
   assert.ok(findCashTalk('계좌로 보내 주세요'));
   assert.ok(findCashTalk('송금할게요'));
   assert.ok(findCashTalk('5000원에 팔아요'));
   assert.ok(findCashTalk('3만원에 살게요'));
   assert.ok(findCashTalk('110-123-456789'));
   assert.equal(findCashTalk('0원 나눔이에요'), null);
-  assert.equal(findCashTalk('스타벅스 5천원권 기프티콘 드릴게요'), null);
+  assert.equal(findCashTalk('원래 천 원짜리 스티커였어요'), null);
   assert.equal(findCashTalk('제 이메일은 a@b.com 이에요'), null);
 });
 
@@ -30,6 +30,7 @@ test('사진·이름·받는 방식이 없으면 막는다', () => {
   const r = validateItem({ ...good, photo: 'http://x/a.png', title: ' ', deals: ['cash'] });
   assert.equal(r.ok, false);
   assert.equal(r.errors.length, 3);
+  assert.equal(validateItem({ ...good, deals: ['gifticon'] }).ok, false, '기프티콘은 받는 방식에서 빠졌다');
 });
 
 test('물물교환이면 바꾸고 싶은 것을 적어야 한다', () => {
