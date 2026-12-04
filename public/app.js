@@ -66,24 +66,38 @@ async function home() {
   loading();
   let items;
   try { items = await call('/items'); } catch (e) { return failed(e); }
+  let slide = 0;
   const draw = () => {
     const shown = filter === 'all' ? items : items.filter((i) => i.deals.includes(filter));
+    slide = Math.min(slide, Math.max(0, shown.length - 1));
+    const s = shown[slide];
     view.innerHTML = `
       <section class="intro">
-        <h1>누구에게는 USELESS, 나에게는 USEFUL. <em>쓸데없지만 버리지 못한 물건을 0원으로, 물물교환으로, 기프티콘으로 건네요.</em></h1>
+        <div>
+          <h1><span class="dim">누구에게는 USELESS,</span><br>나에게는 USEFUL.</h1>
+          <p>쓸데없지만 버리지 못한 물건을 0원으로, 물물교환으로, 기프티콘으로 건네요.</p>
+        </div>
         <div class="filters" role="group" aria-label="받는 방식으로 고르기">
           ${[['all', '전체'], ...Object.entries(DEAL_LABEL)].map(([k, v]) =>
             `<button data-f="${k}" class="${filter === k ? 'on' : ''}">${v}</button>`).join('')}
         </div>
       </section>
+      ${s ? `<section class="stage">
+        <button class="stage-pic" aria-label="다음 물건 보기"><img src="${esc(s.photoUrl)}" alt="${esc(s.title)}"></button>
+        <p class="stage-cap"><a href="#/item/${s.id}">“${esc(s.title)}”, ${s.deals.map((d) => DEAL_LABEL[d]).join(' / ')}, ${new Date(s.at).getFullYear()}.</a>
+          <span>${slide + 1} / ${shown.length}</span></p>
+      </section>` : ''}
       ${shown.length ? `<section class="grid">${shown.map((i) => `
         <a class="card" href="#/item/${i.id}">
           <div class="pic"><img src="${esc(i.photoUrl)}" alt="${esc(i.title)}" loading="lazy"></div>
-          <h2>${esc(i.title)}</h2>
-          <p>${i.example ? '<span class="tag ex">작성 예시</span>' : ''}${esc(i.seller)} · ${i.deals.map((d) => DEAL_LABEL[d]).join(' / ')}</p>
+          <p>“${esc(i.title)}”, ${i.deals.map((d) => DEAL_LABEL[d]).join(' / ')}, ${esc(i.seller)}, ${new Date(i.at).getFullYear()}.</p>
+          ${i.example ? '<span class="tag ex">작성 예시</span>' : ''}
         </a>`).join('')}</section>`
         : `<p class="empty">아직 이런 물건이 없어요. <a href="#/new"><u>첫 번째로 올려 보세요.</u></a></p>`}`;
-    view.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { filter = b.dataset.f; draw(); }));
+    view.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { filter = b.dataset.f; slide = 0; draw(); }));
+    // 큰 사진을 누르면 다음 물건으로 넘어간다(참고 사이트처럼 한 장씩 넘겨 보기).
+    const pic = view.querySelector('.stage-pic');
+    if (pic) pic.onclick = () => { slide = (slide + 1) % shown.length; draw(); };
   };
   draw();
 }
