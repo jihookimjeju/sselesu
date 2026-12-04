@@ -1,94 +1,198 @@
-// 화면이 Supabase 를 부르는 곳(서버 대신). 화면 파일(app.js)은 여기 함수만 쓴다.
-// 표는 직접 못 건드리고, supabase/schema.sql 에 만든 함수(rpc)만 부른다. 지킬 규칙은 그 함수들이 맡는다.
-(function (root) {
-  const BUCKET = 'photos';
+// 화면이 Firebase 를 부르는 곳(서버 대신). 화면 파일(app.js)은 여기 함수만 쓴다.
+// 지킬 규칙(내 글만 고치기, 대화는 두 사람만, 현금 차단)은 firebase/firestore.rules 가 맡는다.
+// 패키지를 설치하지 않으려고 Firebase 를 구글 주소(gstatic)에서 바로 불러온다.
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js';
+import { getAuth, onAuthStateChanged, signInAnonymously } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
+import {
+  getFirestore, collection, doc, getDoc, getDocs, query, orderBy, where, writeBatch, serverTimestamp, onSnapshot,
+} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
 
-  function createData({ url, key, userKey, fetchImpl }) {
-    const base = String(url || '').replace(/\/$/, '');
-    const doFetch = fetchImpl || ((...a) => root.fetch(...a));
-    const ready = Boolean(base && key);
+const M = window.SSELESU_MODEL;
+const cfg = (window.SSELESU_CONFIG || {}).firebase || {};
+const ready = Boolean(cfg.apiKey && cfg.projectId);
 
-    // 새 키(sb_publishable_…)는 apikey 머리말만, 예전 anon 키(eyJ…)는 Authorization 도 함께 보낸다.
-    const auth = () => ({ apikey: key, ...(String(key).startsWith('eyJ') ? { Authorization: `Bearer ${key}` } : {}) });
-
-    async function send(path, init) {
-      if (!ready) throw new Error('아직 Supabase 설정이 안 됐어요. (public/config.js)');
-      let res;
-      try {
-        res = await doFetch(base + path, { ...init, headers: { ...auth(), ...(init.headers || {}) } });
-      } catch {
-        throw new Error('서버에 닿지 않아요. 잠시 뒤 다시 해 주세요.');
-      }
-      const text = await res.text();
-      let data = null;
-      try { data = text ? JSON.parse(text) : null; } catch { /* 글자가 아닌 답 */ }
-      if (!res.ok) {
-        // 우리 함수가 낸 한국어 안내는 그대로, 그 밖의 오류는 쉬운 말로 바꾼다.
-        const msg = data && (data.message || data.error);
-        throw new Error(msg && /[가-힣]/.test(msg) ? msg : '문제가 생겼어요. 잠시 뒤 다시 해 주세요.');
-      }
-      return data;
-    }
-
-    const rpc = (name, args) => send(`/rest/v1/rpc/${name}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}),
+let fs = null;
+let userP = null;
+if (ready) {
+  const app = initializeApp(cfg);
+  fs = getFirestore(app);
+  const auth = getAuth(app);
+  // 가입 없이 '익명 로그인'으로 이 브라우저를 한 사람으로 구분한다(브라우저에 기억됨).
+  userP = new Promise((resolve, reject) => {
+    const off = onAuthStateChanged(auth, (u) => {
+      if (u) { off(); resolve(u); } else signInAnonymously(auth).catch((e) => { off(); reject(e); });
     });
+  });
+}
 
-    function photoSrc(p) {
-      if (!p) return '';
-      return p.startsWith('seed/') ? p : `${base}/storage/v1/object/public/${BUCKET}/${p}`;
-    }
-    const withPhoto = (i) => ({ ...i, photoUrl: photoSrc(i.photo) });
-    const withItemPhoto = (t) => ({ ...t, itemPhoto: photoSrc(t.itemPhoto) });
+// Firebase 오류를 쉬운 말로 바꾼다.
+function friendly(e) {
+  const code = (e && e.code) || '';
+  if (e && /[가-힣]/.test(e.message || '')) return e;
+  if (code === 'permission-denied') return new Error('저장할 수 없는 내용이에요. 현금·계좌 이야기나 글자 수를 확인해 주세요.');
+  if (code === 'unavailable') return new Error('서버에 닿지 않아요. 잠시 뒤 다시 해 주세요.');
+  if (code === 'auth/operation-not-allowed' || code === 'auth/admin-restricted-operation') return new Error('Firebase 익명 로그인이 꺼져 있어요.');
+  return new Error('문제가 생겼어요. 잠시 뒤 다시 해 주세요.');
+}
+async function uid() {
+  if (!ready) throw new Error('아직 Firebase 설정이 안 됐어요. (public/config.js)');
+  return (await userP).uid;
+}
+const guard = (fn) => async (...args) => {
+  try { return await fn(...args); } catch (e) { console.error(e); throw friendly(e); }
+};
+const fail = (msg) => { throw new Error(msg); };
 
-    function randomName() {
-      const b = new Uint8Array(12);
-      root.crypto.getRandomValues(b);
-      return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('') + '.jpg';
-    }
-
-    // 사진(data:image/jpeg;base64,…)을 사진 통에 올리고 파일 이름을 돌려준다.
-    async function uploadPhoto(dataUrl) {
-      const blob = await (await doFetch(dataUrl)).blob();
-      const name = randomName();
-      await send(`/storage/v1/object/${BUCKET}/${name}`, {
-        method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob,
-      });
-      return name;
-    }
-
-    // 지운 글의 사진. 실패해도 글은 이미 지워졌으니 조용히 넘어간다.
-    async function removePhoto(name) {
-      if (!name) return;
-      try { await send(`/storage/v1/object/${BUCKET}/${name}`, { method: 'DELETE' }); } catch { /* 넘어감 */ }
-    }
-
-    const k = () => userKey();
-
-    return {
-      ready,
-      photoSrc,
-      listItems: async () => (await rpc('list_items')).map(withPhoto),
-      getItem: async (id) => withPhoto(await rpc('get_item', { p_id: id, p_key: k() })),
-      // old 가 있으면 고치기. 사진은 새로 고른 것(photoDataUrl)이 있을 때만 올린다.
-      async saveItem(old, f, photoDataUrl) {
-        const photo = photoDataUrl ? await uploadPhoto(photoDataUrl) : null;
-        return withPhoto(await rpc('save_item', {
-          p_key: k(), p_title: f.title, p_story: f.story, p_wants: f.wants, p_deals: f.deals, p_seller: f.seller,
-          p_photo: photo, p_id: old ? old.id : null,
-        }));
-      },
-      async deleteItem(id) {
-        const r = await rpc('delete_item', { p_id: id, p_key: k() });
-        await removePhoto(r && r.photo);
-      },
-      openThread: (itemId, f) => rpc('open_thread', { p_item_id: itemId, p_key: k(), p_name: f.name, p_deal: f.deal, p_text: f.text }),
-      myThreads: async () => (await rpc('my_threads', { p_key: k() })).map(withItemPhoto),
-      getThread: async (id) => withItemPhoto(await rpc('get_thread', { p_id: id, p_key: k() })),
-      sendMessage: (id, text) => rpc('send_message', { p_id: id, p_key: k(), p_text: text }),
+// 사진을 정해진 크기의 JPEG 로 다시 만든다(목록용 작은 사진 · 상세용 큰 사진).
+function jpeg(dataUrl, maxSide, quality) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const r = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * r);
+      c.height = Math.round(img.height * r);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      resolve(c.toDataURL('image/jpeg', quality));
     };
-  }
+    img.onerror = () => reject(new Error('이 사진은 열 수 없어요. 다른 사진을 골라 주세요.'));
+    img.src = dataUrl;
+  });
+}
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = { createData };
-  else root.SSELESU_DATA = { createData };
-})(globalThis);
+const itemRef = (id) => doc(fs, 'items', id);
+const photoRef = (id) => doc(fs, 'photos', id);
+const threadRef = (id) => doc(fs, 'threads', id);
+
+async function fullPhoto(id) {
+  if (id === M.EXAMPLE.id) return M.EXAMPLE.photoUrl;
+  const p = await getDoc(photoRef(id));
+  return p.exists() ? p.data().data : null;
+}
+
+async function itemTitles(ids) {
+  const out = {};
+  await Promise.all([...new Set(ids)].map(async (id) => {
+    if (id === M.EXAMPLE.id) { out[id] = M.EXAMPLE; return; }
+    const s = await getDoc(itemRef(id));
+    out[id] = s.exists() ? { title: s.data().title, thumbUrl: s.data().thumb } : { title: '(지워진 물건)', thumbUrl: '' };
+  }));
+  return out;
+}
+
+window.SSELESU_DATA = {
+  ready,
+
+  listItems: guard(async () => {
+    const me = await uid();
+    const snap = await getDocs(query(collection(fs, 'items'), orderBy('at', 'desc')));
+    return [...snap.docs.map((d) => M.toItem(d.id, d.data(), me)), M.EXAMPLE];
+  }),
+
+  fullPhoto: guard(fullPhoto),
+
+  getItem: guard(async (id) => {
+    if (id === M.EXAMPLE.id) return M.EXAMPLE;
+    const me = await uid();
+    const s = await getDoc(itemRef(id));
+    if (!s.exists()) fail('없는 물건이에요.');
+    const item = M.toItem(s.id, s.data(), me);
+    item.photoUrl = (await fullPhoto(id)) || item.thumbUrl;
+    return item;
+  }),
+
+  // old 가 있으면 고치기. 사진은 새로 고른 것(photoDataUrl)이 있을 때만 바꾼다.
+  saveItem: guard(async (old, f, photoDataUrl) => {
+    const me = await uid();
+    const fields = {
+      title: f.title.trim(), story: f.story.trim(), wants: (f.wants || '').trim(), seller: f.seller.trim(),
+      deals: [...new Set(f.deals)],
+    };
+    const batch = writeBatch(fs);
+    const ref = old ? itemRef(old.id) : doc(collection(fs, 'items'));
+    if (photoDataUrl) {
+      fields.thumb = await jpeg(photoDataUrl, 360, 0.7);
+      batch.set(photoRef(ref.id), { data: await jpeg(photoDataUrl, 1000, 0.72) });
+    }
+    if (old) batch.update(ref, fields);
+    else batch.set(ref, { ...fields, owner: me, at: serverTimestamp() });
+    await batch.commit();
+    return { id: ref.id };
+  }),
+
+  // 물건을 지우면 큰 사진과 그 물건의 대화방·메시지도 함께 지운다.
+  deleteItem: guard(async (id) => {
+    const me = await uid();
+    const batch = writeBatch(fs);
+    const threads = await getDocs(query(collection(fs, 'threads'), where('members', 'array-contains', me)));
+    for (const t of threads.docs.filter((d) => d.data().itemId === id)) {
+      const msgs = await getDocs(collection(t.ref, 'messages'));
+      msgs.docs.forEach((m) => batch.delete(m.ref));
+      batch.delete(t.ref);
+    }
+    batch.delete(photoRef(id));
+    batch.delete(itemRef(id));
+    await batch.commit();
+  }),
+
+  openThread: guard(async (itemId, f) => {
+    if (itemId === M.EXAMPLE.id) fail('예시 글이라 대화를 걸 수 없어요. 다른 물건에서 해 보세요.');
+    const me = await uid();
+    const s = await getDoc(itemRef(itemId));
+    if (!s.exists()) fail('없는 물건이에요.');
+    const item = s.data();
+    if (item.owner === me) fail('내가 올린 물건이에요.');
+    const tid = M.threadId(itemId, me);
+    const tref = threadRef(tid);
+    const text = M.dealPrefix(f.deal) + f.text.trim();
+    const last = { text, at: serverTimestamp() };
+    const batch = writeBatch(fs);
+    if ((await getDoc(tref)).exists()) batch.update(tref, { last });
+    else batch.set(tref, {
+      itemId, buyer: f.name.trim(), buyerUid: me, seller: item.seller, sellerUid: item.owner,
+      members: [me, item.owner], at: serverTimestamp(), last,
+    });
+    batch.set(doc(collection(tref, 'messages')), { from: me, text, at: serverTimestamp() });
+    await batch.commit();
+    return tid;
+  }),
+
+  myThreads: guard(async () => {
+    const me = await uid();
+    const snap = await getDocs(query(collection(fs, 'threads'), where('members', 'array-contains', me)));
+    const list = snap.docs.map((d) => M.toThread(d.id, d.data(), me));
+    const items = await itemTitles(list.map((t) => t.itemId));
+    return M.sortThreads(list).map((t) => ({ ...t, itemTitle: items[t.itemId].title, itemPhoto: items[t.itemId].thumbUrl }));
+  }),
+
+  getThread: guard(async (id) => {
+    const me = await uid();
+    const s = await getDoc(threadRef(id));
+    if (!s.exists() || !s.data().members.includes(me)) fail('없는 대화예요.');
+    const t = M.toThread(s.id, s.data(), me);
+    const items = await itemTitles([t.itemId]);
+    return { ...t, itemTitle: items[t.itemId].title, itemPhoto: items[t.itemId].thumbUrl };
+  }),
+
+  // 새 메시지가 오면 바로 알려 준다(멈출 때는 돌려준 함수를 부른다).
+  watchMessages(id, onChange, onError) {
+    let off = () => {};
+    let stopped = false;
+    uid().then((me) => {
+      if (stopped) return;
+      off = onSnapshot(query(collection(threadRef(id), 'messages'), orderBy('at')), (snap) => {
+        onChange(snap.docs.map((d) => ({ id: d.id, text: d.data().text, at: M.toMillis(d.data().at), mine: d.data().from === me })));
+      }, (e) => onError(friendly(e)));
+    }, (e) => onError(friendly(e)));
+    return () => { stopped = true; off(); };
+  },
+
+  sendMessage: guard(async (id, text) => {
+    const me = await uid();
+    const t = text.trim();
+    const batch = writeBatch(fs);
+    batch.set(doc(collection(threadRef(id), 'messages')), { from: me, text: t, at: serverTimestamp() });
+    batch.update(threadRef(id), { last: { text: t, at: serverTimestamp() } });
+    await batch.commit();
+  }),
+};

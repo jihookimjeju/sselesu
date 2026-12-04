@@ -1,0 +1,93 @@
+rules_version = '2';
+
+// SSELESU 의 Firestore 보안 규칙. Firebase 콘솔 → Firestore Database → 규칙(Rules) 에 통째로 붙여 넣고 게시.
+// 서버가 없으므로 지킬 일은 모두 여기서 한다.
+//  · 누구나(익명 로그인) 물건을 볼 수 있고, 고치기·지우기는 올린 사람(owner)만.
+//  · 대화는 그 대화의 두 사람(members)만 읽고 쓸 수 있다.
+//  · 현금 거래 말은 저장되지 않는다. (화면의 public/rules.js 와 같은 규칙 — 고치면 둘 다 고친다)
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+
+    // 휴대폰 번호는 연락처라 먼저 지우고 본다.
+    function noCash(t) {
+      let s = t.replace('01[016789]-?[0-9]{3,4}-?[0-9]{4}', '');
+      return !s.matches('(?s).*(계좌|송금|입금|이체|현금|무통장).*')
+        && !s.matches('(?s).*[1-9][0-9,]*\\s*(만|천)?\\s*원\\s*(에|으로|이면)\\s*(팔|판매|사|살|구매|드려|드릴|넘겨).*')
+        && !s.matches('(?s).*[0-9]{2,6}-[0-9]{2,6}-[0-9]{2,8}.*');
+    }
+    function text(t, min, max) {
+      return t is string && t.trim().size() >= min && t.size() <= max && noCash(t);
+    }
+    function jpeg(t, max) {
+      return t is string && t.size() <= max && t.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+');
+    }
+
+    function validItem(d) {
+      return d.keys().hasOnly(['title', 'story', 'wants', 'deals', 'seller', 'owner', 'thumb', 'at'])
+        && text(d.title, 1, 60) && text(d.story, 1, 2000) && text(d.wants, 0, 200) && text(d.seller, 1, 20)
+        && d.deals is list && d.deals.size() > 0 && d.deals.size() <= 2 && d.deals.hasOnly(['free', 'barter'])
+        && (!('barter' in d.deals) || d.wants.trim().size() > 0)
+        && jpeg(d.thumb, 80000);
+    }
+
+    function itemAt(id) { return /databases/$(database)/documents/items/$(id); }
+    function threadAt(id) { return /databases/$(database)/documents/threads/$(id); }
+
+    match /items/{id} {
+      allow read: if true;
+      allow create: if signedIn() && validItem(request.resource.data)
+        && request.resource.data.owner == me() && request.resource.data.at == request.time;
+      allow update: if signedIn() && resource.data.owner == me() && validItem(request.resource.data)
+        && request.resource.data.owner == resource.data.owner && request.resource.data.at == resource.data.at;
+      allow delete: if signedIn() && resource.data.owner == me();
+    }
+
+    // 큰 사진은 따로 둔다(목록은 작은 사진만 읽게). 물건과 같은 일괄 저장 안에서 주인을 확인한다.
+    match /photos/{id} {
+      allow read: if true;
+      allow create, update: if signedIn() && getAfter(itemAt(id)).data.owner == me()
+        && request.resource.data.keys().hasOnly(['data']) && jpeg(request.resource.data.data, 900000);
+      allow delete: if signedIn() && get(itemAt(id)).data.owner == me();
+    }
+
+    function validLast(l) {
+      return l.keys().hasOnly(['text', 'at']) && text(l.text, 1, 520) && l.at == request.time;
+    }
+
+    match /threads/{tid} {
+      // 아직 없는 대화방을 확인할 때(resource == null)도 막히지 않게 한다.
+      allow read: if signedIn() && (resource == null || me() in resource.data.members);
+      // 대화방 이름은 '물건id_산사람id' 로 정해져 있어 한 사람이 한 물건에 방을 여럿 못 만든다.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['itemId', 'buyer', 'buyerUid', 'seller', 'sellerUid', 'members', 'at', 'last'])
+        && tid == request.resource.data.itemId + '_' + me()
+        && request.resource.data.buyerUid == me()
+        && get(itemAt(request.resource.data.itemId)).data.owner == request.resource.data.sellerUid
+        && request.resource.data.sellerUid != me()
+        && request.resource.data.seller == get(itemAt(request.resource.data.itemId)).data.seller
+        && request.resource.data.members == [me(), request.resource.data.sellerUid]
+        && text(request.resource.data.buyer, 1, 20)
+        && request.resource.data.at == request.time
+        && validLast(request.resource.data.last);
+      // 두 사람은 마지막 메시지(last)만 바꿀 수 있다.
+      allow update: if signedIn() && me() in resource.data.members
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['last'])
+        && validLast(request.resource.data.last);
+      // 물건 주인이 물건을 지울 때 대화방도 함께 지운다.
+      allow delete: if signedIn() && resource.data.sellerUid == me();
+
+      match /messages/{mid} {
+        allow read: if signedIn() && me() in get(threadAt(tid)).data.members;
+        allow create: if signedIn() && me() in getAfter(threadAt(tid)).data.members
+          && request.resource.data.keys().hasOnly(['from', 'text', 'at'])
+          && request.resource.data.from == me()
+          && text(request.resource.data.text, 1, 520)
+          && request.resource.data.at == request.time;
+        allow delete: if signedIn() && get(threadAt(tid)).data.sellerUid == me();
+      }
+    }
+  }
+}

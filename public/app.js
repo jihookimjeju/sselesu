@@ -1,7 +1,7 @@
 // SSELESU 화면. 주소 뒤 #/... 로 화면을 바꾼다.
 const DEAL_LABEL = { free: '0원 나눔', barter: '물물교환' };
 const view = document.getElementById('view');
-let pollTimer = null;
+let stopWatch = () => {}; // 열려 있는 대화방의 실시간 받기를 멈추는 함수
 
 // ── 나(브라우저) 구분: 로그인 대신 임의 키 + 닉네임 ──
 function me() {
@@ -19,12 +19,11 @@ function setName(name) {
   localStorage.setItem('useful.me', JSON.stringify(m));
 }
 
-// ── Supabase 부르기(data.js) ──
-const CFG = window.SSELESU_CONFIG || {};
+// ── Firebase 부르기(data.js) ──
 const RULES = window.SSELESU_RULES;
-const db = window.SSELESU_DATA.createData({ url: CFG.supabaseUrl, key: CFG.supabaseKey, userKey: () => me().key });
+const db = window.SSELESU_DATA;
 
-// 보내기 전에 화면에서도 같은 규칙으로 먼저 알려 준다(진짜 검사는 Supabase 함수가 한 번 더 한다).
+// 보내기 전에 화면에서도 같은 규칙으로 먼저 알려 준다(진짜 검사는 Firebase 보안 규칙이 한 번 더 한다).
 function precheck(result) {
   if (!result.ok) throw new Error(result.errors ? result.errors.join(' ') : result.error);
 }
@@ -91,6 +90,13 @@ async function home() {
     // 큰 사진을 누르면 다음 물건으로 넘어간다(참고 사이트처럼 한 장씩 넘겨 보기).
     const pic = view.querySelector('.stage-pic');
     if (pic) pic.onclick = () => { slide = (slide + 1) % shown.length; draw(); };
+    // 목록은 작은 사진만 받으므로, 크게 보여 줄 사진은 따로 받아 바꿔 끼운다.
+    if (s && !s.example) {
+      db.fullPhoto(s.id).then((src) => {
+        const img = view.querySelector('.stage-pic img');
+        if (src && img && shown[slide] === s) img.src = src;
+      }).catch(() => { /* 작은 사진 그대로 */ });
+    }
   };
   draw();
 }
@@ -186,7 +192,7 @@ async function item(id) {
                 <input type="text" name="name" maxlength="20" value="${esc(me().name)}"></label>
               <p class="err" hidden></p>
               <button class="btn" type="submit">대화 시작하기</button>
-              <p class="note">${i.example ? '예시 글이라 답장은 오지 않아요. ' : ''}현금·계좌 이야기는 보낼 수 없어요.</p>
+              <p class="note">${i.example ? '예시 글이라 대화는 걸 수 없어요. ' : ''}현금·계좌 이야기는 보낼 수 없어요.</p>
             </form>`}
       </div>
     </article>`;
@@ -242,6 +248,7 @@ async function chat(id) {
   loading();
   let t;
   try { t = await db.getThread(id); } catch (e) { return failed(e); }
+  if (!location.hash.startsWith(`#/chat/${id}`)) return; // 기다리는 사이 다른 화면으로 갔으면 그만
   view.innerHTML = `
     <section class="chat">
       <a class="chat-head" href="#/item/${t.itemId}">
@@ -266,11 +273,8 @@ async function chat(id) {
       `<div class="msg ${m.mine ? 'mine' : ''}">${esc(m.text)}<time>${ago(m.at)}</time></div>`).join('');
     box.scrollTop = box.scrollHeight;
   };
-  draw(t.messages);
-  // 상대 메시지를 3초마다 확인한다(작은 서비스라 실시간 연결 대신 단순한 방법).
-  pollTimer = setInterval(async () => {
-    try { draw((await db.getThread(id)).messages); } catch { /* 잠깐 끊겨도 다음에 다시 */ }
-  }, 3000);
+  // 상대가 메시지를 보내면 바로 뜬다(Firebase 실시간 받기).
+  stopWatch = db.watchMessages(id, draw, (e) => { err.textContent = e.message; err.hidden = false; });
   const form = view.querySelector('.send');
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -281,14 +285,14 @@ async function chat(id) {
       await db.sendMessage(id, input.value);
       input.value = '';
       err.hidden = true;
-      draw((await db.getThread(id)).messages);
     } catch (ex) { err.textContent = ex.message; err.hidden = false; }
   };
 }
 
 // ── 길 안내 ──
 function route() {
-  clearInterval(pollTimer);
+  stopWatch();
+  stopWatch = () => {};
   const [, page, id] = location.hash.split('/');
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('on',
     a.dataset.nav === (page === 'new' ? 'new' : page === 'chats' || page === 'chat' ? 'chats' : page ? '' : 'home')));

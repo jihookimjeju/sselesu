@@ -28,7 +28,9 @@
   <!-- GitHub Pages 는 /sselesu/ 아래에 열리므로 주소는 모두 상대 경로로 쓴다. -->
   <script src="config.js"></script>
   <script src="rules.js"></script>
-  <script src="data.js"></script>
-  <script src="app.js"></script>
+  <script src="model.js"></script>
+  <!-- data.js 는 Firebase 를 불러오는 모듈이라, app.js 도 모듈로 그 뒤에 실행한다. -->
+  <script type="module" src="data.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

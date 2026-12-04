@@ -1,7 +1,12 @@
-// Supabase 주소와 공개 키(Project Settings → API 의 anon 또는 publishable 키).
-// 이 키는 화면에 드러나도 되는 키예요. 표는 규칙으로 막혀 있고, 정해진 함수만 부를 수 있어요.
-// ⚠ service_role / secret 키는 절대 여기에 넣지 마세요.
+// Firebase 웹 앱 설정(콘솔 → 프로젝트 설정 → 내 앱 → SDK 설정 및 구성 의 firebaseConfig).
+// 이 값들은 화면에 드러나도 되는 공개 값이에요. 지킬 일은 firebase/firestore.rules 가 맡아요.
 window.SSELESU_CONFIG = {
-  supabaseUrl: '',
-  supabaseKey: '',
+  firebase: {
+    apiKey: '',
+    authDomain: '',
+    projectId: '',
+    storageBucket: '',
+    messagingSenderId: '',
+    appId: '',
+  },
 };
