@@ -6,11 +6,11 @@
   <title>바꾸레기 — 누구에게는 USELESS, 나에게는 USEFUL</title>
   <meta name="description" content="쓸데없는 물건을 0원 나눔 · 물물교환으로 주고받는 곳. 현금 거래는 없어요.">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <header class="top">
-    <a href="#/" class="logo" aria-label="바꾸레기 처음으로"><span class="flip">바꾸레<b>기</b></span></a>
+    <a href="#/" class="logo" aria-label="바꾸레기 처음으로"><img src="logo.png?v=3" alt="바꾸레기" width="132" height="36"></a>
     <nav>
       <a href="#/" data-nav="home">둘러보기</a>
       <a href="#/new" data-nav="new">올리기</a>
@@ -26,11 +26,12 @@
     <p>바꾸레기는 돈이 오가지 않는 곳이에요. 0원 나눔 · 물물교환만 됩니다. 계좌·송금 이야기는 자동으로 막혀요.</p>
   </footer>
   <!-- GitHub Pages 는 /sselesu/ 아래에 열리므로 주소는 모두 상대 경로로 쓴다. -->
-  <script src="config.js"></script>
-  <script src="rules.js"></script>
-  <script src="model.js"></script>
+  <!-- 뒤의 ?v=숫자 는 브라우저가 옛 파일을 계속 쓰지 않게 하려는 것. 파일을 고치면 숫자를 올린다. -->
+  <script src="config.js?v=3"></script>
+  <script src="rules.js?v=3"></script>
+  <script src="model.js?v=3"></script>
   <!-- data.js 는 Firebase 를 불러오는 모듈이라, app.js 도 모듈로 그 뒤에 실행한다. -->
-  <script type="module" src="data.js"></script>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="data.js?v=3"></script>
+  <script type="module" src="app.js?v=3"></script>
 </body>
 </html>

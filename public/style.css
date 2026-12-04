@@ -26,6 +26,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .flip { position: relative; display: inline-block; }
 .flip s { position: absolute; left: 0; top: -0.75em; font-size: 0.45em; color: var(--mute); font-weight: 400; }
 .flip b { color: var(--accent); }
+.logo img { display: block; height: 36px; width: auto; }
 nav { display: flex; gap: 22px; font-size: 19px; font-weight: 700; }
 nav a.on { text-decoration: underline; text-underline-offset: 3px; }
 .badge { display: inline-block; min-width: 16px; padding: 0 4px; margin-left: 3px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 11px; text-align: center; }
