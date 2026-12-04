@@ -1,4 +1,4 @@
-// USEFUL — 쓸데없는 물건을 나누고 바꾸는 곳. 추가 패키지 없이 Node 만으로 돈다.
+// SSELESU — 쓸데없는 물건을 나누고 바꾸는 곳. 추가 패키지 없이 Node 만으로 돈다.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -144,4 +144,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => console.log(`USEFUL 이 http://localhost:${PORT} 에서 열렸어요.`));
+server.listen(PORT, () => console.log(`SSELESU 가 http://localhost:${PORT} 에서 열렸어요.`));
