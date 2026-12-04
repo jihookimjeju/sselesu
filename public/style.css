@@ -1,0 +1,113 @@
+/* 색·글꼴은 여기 한 곳에서만 정한다. 흰 바탕, 작은 글씨, 사진이 주인공인 모음집 느낌. */
+:root {
+  --bg: #fff;
+  --ink: #111;
+  --mute: #8a8a8a;
+  --line: #e6e6e6;
+  --soft: #f4f4f2;
+  --accent: #ff3b1f;
+  --font: "Helvetica Neue", Helvetica, Arial, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --gap: 28px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--font); }
+a { color: inherit; text-decoration: none; }
+a:hover { text-decoration: underline; }
+img { display: block; max-width: 100%; }
+button, input, textarea, select { font: inherit; color: inherit; }
+
+.top {
+  position: sticky; top: 0; z-index: 5; background: var(--bg);
+  display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+  padding: 16px var(--gap) 12px; border-bottom: 1px solid var(--line);
+}
+.logo { font-weight: 700; font-size: 22px; letter-spacing: -0.02em; }
+.logo:hover { text-decoration: none; }
+.flip { position: relative; display: inline-block; }
+.flip s { position: absolute; left: 0; top: -0.75em; font-size: 0.45em; color: var(--mute); font-weight: 400; }
+.flip b { color: var(--accent); }
+nav { display: flex; gap: 18px; }
+nav a.on { text-decoration: underline; text-underline-offset: 3px; }
+.badge { display: inline-block; min-width: 16px; padding: 0 4px; margin-left: 3px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 11px; text-align: center; }
+
+main { padding: 0 var(--gap) 40px; min-height: 60vh; }
+.foot { padding: 20px var(--gap) 40px; color: var(--mute); font-size: 12px; border-top: 1px solid var(--line); }
+
+/* 목록 */
+.intro { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 22px 0 18px; }
+.intro h1 { margin: 0; font-size: 14px; font-weight: 400; max-width: 46em; }
+.intro h1 em { font-style: normal; color: var(--mute); }
+.filters { display: flex; gap: 14px; color: var(--mute); }
+.filters button { border: 0; background: none; padding: 0; cursor: pointer; color: inherit; }
+.filters button.on { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.grid { columns: 260px; column-gap: var(--gap); }
+.card { break-inside: avoid; margin-bottom: 30px; display: block; }
+.card:hover { text-decoration: none; }
+.card .pic { background: var(--soft); overflow: hidden; }
+.card img { width: 100%; transition: transform .4s ease; }
+.card:hover img { transform: scale(1.02); }
+.card h2 { margin: 8px 0 0; font-size: 14px; font-weight: 400; }
+.card:hover h2 { text-decoration: underline; }
+.card p { margin: 2px 0 0; color: var(--mute); font-size: 12px; }
+.tag { display: inline-block; border: 1px solid var(--ink); border-radius: 20px; padding: 0 8px; margin: 0 4px 4px 0; font-size: 12px; }
+.tag.ex { border-color: var(--accent); color: var(--accent); }
+
+/* 상세 */
+.detail { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 40px; padding-top: 28px; }
+.detail .pic { background: var(--soft); }
+.detail h1 { margin: 0 0 6px; font-size: 22px; font-weight: 500; line-height: 1.3; }
+.meta { color: var(--mute); font-size: 12px; margin-bottom: 18px; }
+.story { white-space: pre-wrap; margin: 0 0 20px; }
+.label { color: var(--mute); font-size: 12px; margin: 16px 0 4px; }
+
+/* 폼 */
+.form { max-width: 560px; padding-top: 28px; }
+.form h1 { font-size: 22px; font-weight: 500; margin: 0 0 4px; }
+.field { margin: 18px 0; }
+.field > span { display: block; color: var(--mute); font-size: 12px; margin-bottom: 6px; }
+input[type=text], textarea, select {
+  width: 100%; border: 0; border-bottom: 1px solid var(--ink); padding: 6px 0; background: transparent; border-radius: 0;
+}
+textarea { resize: vertical; min-height: 120px; }
+input:focus, textarea:focus, select:focus { outline: none; border-bottom-color: var(--accent); }
+.checks { display: flex; flex-wrap: wrap; gap: 8px; }
+.checks label { border: 1px solid var(--ink); border-radius: 20px; padding: 3px 12px; cursor: pointer; user-select: none; }
+.checks input { position: absolute; opacity: 0; pointer-events: none; }
+.checks label:has(input:checked) { background: var(--ink); color: #fff; }
+.checks label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.drop {
+  display: grid; place-items: center; aspect-ratio: 4 / 3; border: 1px dashed var(--mute); background: var(--soft);
+  cursor: pointer; color: var(--mute); text-align: center; overflow: hidden;
+}
+.drop img { width: 100%; height: 100%; object-fit: contain; }
+.btn { display: inline-block; border: 1px solid var(--ink); background: var(--ink); color: #fff; padding: 9px 20px; border-radius: 30px; cursor: pointer; }
+.btn:hover { background: var(--accent); border-color: var(--accent); text-decoration: none; }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.ghost { background: none; color: var(--ink); }
+.err { color: var(--accent); margin: 10px 0; }
+.note { color: var(--mute); font-size: 12px; }
+.box { margin-top: 22px; padding: 16px; background: var(--soft); }
+.box .field { margin: 10px 0; }
+
+/* 대화 */
+.list { list-style: none; padding: 0; margin: 28px 0 0; max-width: 640px; }
+.list li a { display: flex; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.list img { width: 56px; height: 56px; object-fit: cover; background: var(--soft); }
+.list .who { font-size: 12px; color: var(--mute); }
+.chat { max-width: 640px; padding-top: 20px; display: flex; flex-direction: column; height: calc(100vh - 150px); min-height: 420px; }
+.chat-head { display: flex; gap: 12px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.chat-head img { width: 44px; height: 44px; object-fit: cover; }
+.msgs { flex: 1; overflow-y: auto; padding: 16px 0; display: flex; flex-direction: column; gap: 8px; }
+.msg { max-width: 78%; padding: 8px 12px; border-radius: 16px; background: var(--soft); white-space: pre-wrap; word-break: break-word; }
+.msg.mine { align-self: flex-end; background: var(--ink); color: #fff; }
+.msg time { display: block; font-size: 10px; opacity: .55; margin-top: 2px; }
+.send { display: flex; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+.send input { flex: 1; }
+
+.empty { padding: 60px 0; color: var(--mute); }
+
+@media (max-width: 760px) {
+  :root { --gap: 16px; }
+  .detail { grid-template-columns: 1fr; gap: 20px; }
+  .grid { columns: 2 150px; column-gap: 14px; }
+}
