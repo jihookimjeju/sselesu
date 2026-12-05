@@ -65,6 +65,10 @@ main { padding: 0 var(--gap) 40px; min-height: 60vh; }
 .card:hover p { text-decoration: underline; }
 .tag { display: inline-block; border: 1px solid var(--ink); border-radius: 20px; padding: 0 8px; margin: 0 4px 4px 0; font-size: 12px; }
 .tag.ex { border-color: var(--accent); color: var(--accent); }
+/* 바꾸기 완료: 꽉 찬 표시 + 사진을 흐리게 */
+.tag.done { background: var(--ink); color: var(--bg); }
+.card.done img, .detail.done .pic img { opacity: .45; filter: grayscale(1); }
+.actions { flex-wrap: wrap; }
 
 /* 상세 */
 .detail { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 40px; padding-top: 28px; }
