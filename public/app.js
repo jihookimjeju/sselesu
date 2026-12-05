@@ -78,7 +78,7 @@ async function home() {
       <section class="intro">
         <div>
           <h1><span class="dim">누구에게는 USELESS,</span><br>나에게는 USEFUL.</h1>
-          <p>쓸데없지만 버리지 못한 물건을 0원으로, 혹은 물물교환으로 건네요.</p>
+          <p>쓸데없지만 버리지 못했거나, 이 세상 누군가는 필요할 것 같은 물건을 바꿔요.</p>
         </div>
         <div class="filters" role="group" aria-label="받는 방식으로 고르기">
           ${[['all', '전체'], ...Object.entries(DEAL_LABEL)].map(([k, v]) =>
