@@ -31,6 +31,7 @@ function precheck(result) {
 // ── 작은 도우미 ──
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const tags = (deals) => deals.map((d) => `<span class="tag">${DEAL_LABEL[d]}</span>`).join('');
+const DONE_TAG = '<span class="tag done">바꾸기 완료</span>';
 function ago(t) {
   const s = (Date.now() - t) / 1000;
   if (s < 60) return '방금';
@@ -69,6 +70,8 @@ async function home() {
   loading();
   let items;
   try { items = await db.listItems(); } catch (e) { return failed(e); }
+  // 바꾸기가 끝난 물건은 뒤로 보낸다(그 안에서는 최근 순서 그대로).
+  items = [...items].sort((a, b) => Number(a.done) - Number(b.done));
   let slide = 0;
   const draw = () => {
     const shown = filter === 'all' ? items : items.filter((i) => i.deals.includes(filter));
@@ -87,14 +90,14 @@ async function home() {
       </section>
       ${s ? `<section class="stage">
         <button class="stage-pic" aria-label="다음 물건 보기"><img src="${esc(s.photoUrl)}" alt="${esc(s.title)}"></button>
-        <p class="stage-cap"><a href="#/item/${s.id}">“${esc(s.title)}”, ${s.deals.map((d) => DEAL_LABEL[d]).join(' / ')}, ${new Date(s.at).getFullYear()}.</a>
+        <p class="stage-cap"><a href="#/item/${s.id}">“${esc(s.title)}”, ${s.deals.map((d) => DEAL_LABEL[d]).join(' / ')}, ${new Date(s.at).getFullYear()}.${s.done ? ' (바꾸기 완료)' : ''}</a>
           <span>${slide + 1} / ${shown.length}</span></p>
       </section>` : ''}
       ${shown.length ? `<section class="grid">${shown.map((i) => `
-        <a class="card" href="#/item/${i.id}">
+        <a class="card${i.done ? ' done' : ''}" href="#/item/${i.id}">
           <div class="pic"><img src="${esc(i.photoUrl)}" alt="${esc(i.title)}" loading="lazy"></div>
           <p>“${esc(i.title)}”, ${i.deals.map((d) => DEAL_LABEL[d]).join(' / ')}, ${esc(i.seller)}, ${new Date(i.at).getFullYear()}.</p>
-          ${i.example ? '<span class="tag ex">작성 예시</span>' : ''}
+          ${i.example ? '<span class="tag ex">작성 예시</span>' : ''}${i.done ? DONE_TAG : ''}
         </a>`).join('')}</section>`
         : `<p class="empty">아직 이런 물건이 없어요. <a href="#/new"><u>첫 번째로 올려 보세요.</u></a></p>`}`;
     view.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { filter = b.dataset.f; slide = 0; draw(); }));
@@ -185,10 +188,10 @@ async function item(id) {
   let i;
   try { i = await db.getItem(id); } catch (e) { return failed(e); }
   view.innerHTML = `
-    <article class="detail">
+    <article class="detail${i.done ? ' done' : ''}">
       <div class="pic"><img src="${esc(i.photoUrl)}" alt="${esc(i.title)}"></div>
       <div>
-        ${i.example ? '<span class="tag ex">작성 예시</span>' : ''}
+        ${i.example ? '<span class="tag ex">작성 예시</span>' : ''}${i.done ? DONE_TAG : ''}
         <h1>${esc(i.title)}</h1>
         <p class="meta">${esc(i.seller)} · ${ago(i.at)}</p>
         <p class="story">${esc(i.story)}</p>
@@ -198,8 +201,12 @@ async function item(id) {
         ${i.mine
           ? `<div class="box">내가 올린 물건이에요. 들어온 대화는 <a href="#/chats"><u>대화</u></a>에서 볼 수 있어요.
               <div class="actions"><a class="btn" href="#/edit/${i.id}">수정하기</a>
+              <button class="btn ghost" data-done>${i.done ? '다시 바꿀 수 있게 하기' : '바꾸기 완료로 바꾸기'}</button>
               <button class="btn ghost" data-del>삭제하기</button></div>
               <p class="err" hidden></p></div>`
+          : i.done
+          ? `<div class="box"><strong>바꾸기가 끝난 물건이에요.</strong>
+              <p class="note">이미 새 주인을 찾았어요. 다른 물건을 둘러봐 주세요.</p></div>`
           : `<form class="box" novalidate>
               <strong>이 물건 갖고 싶어요</strong>
               <label class="field"><span>제안 방식</span>
@@ -214,6 +221,14 @@ async function item(id) {
             </form>`}
       </div>
     </article>`;
+  const done = view.querySelector('[data-done]');
+  if (done) done.onclick = async () => {
+    done.disabled = true;
+    try {
+      await db.setDone(id, !i.done);
+      item(id); // 다시 그린다
+    } catch (ex) { const err = view.querySelector('.box .err'); err.textContent = ex.message; err.hidden = false; done.disabled = false; }
+  };
   const del = view.querySelector('[data-del]');
   if (del) del.onclick = async () => {
     if (!confirm('이 물건을 지울까요? 사진과 이 물건의 대화도 함께 지워지고 되돌릴 수 없어요.')) return;
