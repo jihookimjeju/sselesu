@@ -29,10 +29,11 @@ if (ready) {
 function friendly(e) {
   const code = (e && e.code) || '';
   if (e && /[가-힣]/.test(e.message || '')) return e;
-  if (code === 'permission-denied') return new Error('저장할 수 없는 내용이에요. 현금·계좌 이야기나 글자 수를 확인해 주세요.');
+  // 보안 규칙이 막은 경우. 규칙을 콘솔에 게시하지 않았거나 옛 규칙이 남아 있어도 이 오류가 난다.
+  if (code === 'permission-denied') return new Error('저장할 수 없는 내용이에요. 현금·계좌 이야기나 글자 수를 확인해 주세요. (permission-denied: Firebase 콘솔에 보안 규칙이 게시돼 있는지도 확인)');
   if (code === 'unavailable') return new Error('서버에 닿지 않아요. 잠시 뒤 다시 해 주세요.');
   if (code === 'auth/operation-not-allowed' || code === 'auth/admin-restricted-operation') return new Error('Firebase 익명 로그인이 꺼져 있어요.');
-  return new Error('문제가 생겼어요. 잠시 뒤 다시 해 주세요.');
+  return new Error(`문제가 생겼어요. 잠시 뒤 다시 해 주세요. (${code || (e && e.message) || '알 수 없는 오류'})`);
 }
 async function uid() {
   if (!ready) throw new Error('아직 Firebase 설정이 안 됐어요. (public/config.js)');
