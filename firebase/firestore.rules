@@ -4,6 +4,7 @@ rules_version = '2';
 // 서버가 없으므로 지킬 일은 모두 여기서 한다.
 //  · 누구나(익명 로그인) 물건을 볼 수 있고, 고치기·지우기는 올린 사람(owner)만.
 //  · 대화는 그 대화의 두 사람(members)만 읽고 쓸 수 있다.
+//  · '바꾸기 완료'(done)인 물건에는 새 대화를 걸 수 없다.
 //  · 현금 거래 말은 저장되지 않는다. (화면의 public/rules.js 와 같은 규칙 — 고치면 둘 다 고친다)
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -26,11 +27,12 @@ service cloud.firestore {
     }
 
     function validItem(d) {
-      return d.keys().hasOnly(['title', 'story', 'wants', 'deals', 'seller', 'owner', 'thumb', 'at'])
+      return d.keys().hasOnly(['title', 'story', 'wants', 'deals', 'seller', 'owner', 'thumb', 'at', 'done'])
         && text(d.title, 1, 60) && text(d.story, 1, 2000) && text(d.wants, 0, 200) && text(d.seller, 1, 20)
         && d.deals is list && d.deals.size() > 0 && d.deals.size() <= 2 && d.deals.hasOnly(['free', 'barter'])
         && (!('barter' in d.deals) || d.wants.trim().size() > 0)
-        && jpeg(d.thumb, 80000);
+        && jpeg(d.thumb, 80000)
+        && (!('done' in d) || d.done is bool);
     }
 
     function itemAt(id) { return /databases/$(database)/documents/items/$(id); }
@@ -67,6 +69,7 @@ service cloud.firestore {
         && request.resource.data.buyerUid == me()
         && get(itemAt(request.resource.data.itemId)).data.owner == request.resource.data.sellerUid
         && request.resource.data.sellerUid != me()
+        && get(itemAt(request.resource.data.itemId)).data.get('done', false) == false
         && request.resource.data.seller == get(itemAt(request.resource.data.itemId)).data.seller
         && request.resource.data.members == [me(), request.resource.data.sellerUid]
         && text(request.resource.data.buyer, 1, 20)
