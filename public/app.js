@@ -42,8 +42,19 @@ const loading = () => { view.innerHTML = '<p class="empty">불러오는 중…</
 const failed = (e) => { view.innerHTML = `<p class="empty">${esc(e.message)} <a href="javascript:location.reload()">다시 시도</a></p>`; };
 
 // 사진은 긴 변 1200px JPEG 로 줄여서 보낸다(휴대폰 원본은 너무 크다).
+// 휴대폰 사진은 회전 정보(EXIF)를 따르고, createImageBitmap 이 안 되는 브라우저는 <img> 로 읽는다.
+function loadImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('이 사진은 열 수 없어요. 다른 사진을 골라 주세요.')); };
+    img.src = url;
+  });
+}
 async function shrink(file) {
-  const img = await createImageBitmap(file);
+  let img;
+  try { img = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { img = await loadImage(file); }
   const r = Math.min(1, 1200 / Math.max(img.width, img.height));
   const c = document.createElement('canvas');
   c.width = Math.round(img.width * r);
@@ -110,10 +121,11 @@ function newItem(old) {
     <form class="form" novalidate>
       <h1>${old ? '내 물건 고치기' : '쓸데없는 물건 올리기'}</h1>
       <p class="note">${old ? '사진을 바꾸려면 사진을 눌러 새로 골라 주세요.' : '사진 한 장과 이야기 하나면 돼요. 값은 매기지 않아요.'}</p>
-      <label class="field"><span>사진</span>
-        <div class="drop" tabindex="0">${old ? `<img src="${esc(old.photoUrl)}" alt="지금 사진">` : '사진을 찍거나 골라 주세요'}</div>
+      <!-- label 로 감싸면 누를 때 파일 창이 두 번 불려 모바일에서 고른 사진이 사라진다. 그래서 div. -->
+      <div class="field"><span>사진</span>
+        <div class="drop" tabindex="0" role="button">${old ? `<img src="${esc(old.photoUrl)}" alt="지금 사진">` : '사진을 찍거나 골라 주세요'}</div>
         <input type="file" accept="image/*" hidden>
-      </label>
+      </div>
       <label class="field"><span>물건 이름</span><input type="text" name="title" maxlength="60" placeholder="예) 첫사랑에게 받은 손편지" value="${esc(v.title)}"></label>
       <label class="field"><span>이 물건의 이야기</span><textarea name="story" maxlength="2000" placeholder="언제, 어디서, 왜 갖고 있었는지 적어 주세요.">${esc(v.story)}</textarea></label>
       <div class="field"><span>이렇게 받을게요 (여러 개 골라도 돼요)</span>
@@ -133,11 +145,17 @@ function newItem(old) {
   drop.onclick = () => file.click();
   drop.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); file.click(); } };
   file.onchange = async () => {
-    if (!file.files[0]) return;
+    const picked = file.files[0];
+    file.value = ''; // 같은 사진을 다시 골라도 change 가 일어나게
+    if (!picked) return;
+    drop.textContent = '사진 줄이는 중…';
     try {
-      photo = await shrink(file.files[0]);
+      photo = await shrink(picked);
       drop.innerHTML = `<img src="${photo}" alt="고른 사진">`;
-    } catch { drop.textContent = '이 사진은 열 수 없어요. 다른 사진을 골라 주세요.'; }
+    } catch {
+      photo = '';
+      drop.textContent = '이 사진은 열 수 없어요. (HEIC 사진이면 JPG 로 바꾸거나 다른 사진을 골라 주세요)';
+    }
   };
   form.onsubmit = async (e) => {
     e.preventDefault();
