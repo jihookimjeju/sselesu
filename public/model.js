@@ -18,6 +18,7 @@
     thumbUrl: 'seed/letter.webp',
     at: Date.UTC(2026, 11, 1),
     mine: false,
+    done: false,
   };
 
   // 한 사람이 한 물건에 대화방을 하나만 갖도록 이름을 정해 둔다(보안 규칙도 같은 모양을 요구).
@@ -40,6 +41,7 @@
     return {
       id, title: d.title, story: d.story, wants: d.wants || '', deals: d.deals || [], seller: d.seller,
       thumbUrl: d.thumb, photoUrl: d.thumb, at: toMillis(d.at), mine: Boolean(uid) && d.owner === uid,
+      done: d.done === true, // 주인이 '바꾸기 완료'로 바꾼 물건
     };
   }
 
