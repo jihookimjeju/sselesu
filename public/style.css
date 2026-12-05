@@ -65,9 +65,15 @@ main { padding: 0 var(--gap) 40px; min-height: 60vh; }
 .card:hover p { text-decoration: underline; }
 .tag { display: inline-block; border: 1px solid var(--ink); border-radius: 20px; padding: 0 8px; margin: 0 4px 4px 0; font-size: 12px; }
 .tag.ex { border-color: var(--accent); color: var(--accent); }
-/* 바꾸기 완료: 꽉 찬 표시 + 사진을 흐리게 */
-.tag.done { background: var(--ink); color: var(--bg); }
-.card.done img, .detail.done .pic img { opacity: .45; filter: grayscale(1); }
+/* 바꾸기 완료: 사진은 그대로 두고, 사진 위에 빨간 도장을 찍는다 */
+.tag.done { background: var(--accent); border-color: var(--accent); color: #fff; }
+.card.done .pic, .detail.done .pic { position: relative; }
+.card.done .pic::after, .detail.done .pic::after {
+  content: '바꾸기 완료'; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-8deg);
+  padding: 2px 8px; border: 2px solid var(--accent); border-radius: 4px; background: rgba(0, 0, 0, .55);
+  color: var(--accent); font-size: 12px; font-weight: 700; white-space: nowrap; pointer-events: none;
+}
+.detail.done .pic::after { padding: 4px 16px; border-width: 3px; font-size: 22px; }
 .actions { flex-wrap: wrap; }
 
 /* 상세 */
