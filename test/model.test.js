@@ -27,6 +27,14 @@ test('물건: 내 글인지(mine)는 로그인한 사람과 주인이 같을 때
   assert.equal('owner' in M.toItem('i', d, 'u1'), false, '주인 id 는 화면에 넘기지 않는다');
 });
 
+test("물건: '바꾸기 완료'는 done 이 true 일 때만", () => {
+  const d = { title: 't', story: 's', deals: ['free'], seller: 'n', owner: 'u1', thumb: 'data:x', at: 5 };
+  assert.equal(M.toItem('i', d, 'u1').done, false, '옛 글(done 없음)은 아직 바꿀 수 있는 물건');
+  assert.equal(M.toItem('i', { ...d, done: true }, 'u1').done, true);
+  assert.equal(M.toItem('i', { ...d, done: 'yes' }, 'u1').done, false);
+  assert.equal(M.EXAMPLE.done, false);
+});
+
 test('대화방: 내가 판 사람이면 상대는 산 사람', () => {
   const d = { itemId: 'i', buyer: '산사람', buyerUid: 'b', seller: '판사람', sellerUid: 's', at: 1, last: { text: 'hi', at: 2 } };
   assert.deepEqual([M.toThread('t', d, 's').role, M.toThread('t', d, 's').other], ['seller', '산사람']);
