@@ -121,6 +121,14 @@ window.SSELESU_DATA = {
     return { id: ref.id };
   }),
 
+  // 주인이 '바꾸기 완료'를 켜고 끈다. 완료된 물건에는 새 대화를 걸 수 없다(보안 규칙도 막는다).
+  setDone: guard(async (id, done) => {
+    await uid();
+    const batch = writeBatch(fs);
+    batch.update(itemRef(id), { done: Boolean(done) });
+    await batch.commit();
+  }),
+
   // 물건을 지우면 큰 사진과 그 물건의 대화방·메시지도 함께 지운다.
   deleteItem: guard(async (id) => {
     const me = await uid();
@@ -143,6 +151,7 @@ window.SSELESU_DATA = {
     if (!s.exists()) fail('없는 물건이에요.');
     const item = s.data();
     if (item.owner === me) fail('내가 올린 물건이에요.');
+    if (item.done === true) fail('바꾸기가 끝난 물건이에요.');
     const tid = M.threadId(itemId, me);
     const tref = threadRef(tid);
     const text = M.dealPrefix(f.deal) + f.text.trim();
